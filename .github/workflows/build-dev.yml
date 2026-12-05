@@ -80,6 +80,9 @@ jobs:
   changes:
     runs-on: ubuntu-latest
     permissions:
+      # Job permissions replace the workflow permissions above. pull-requests
+      # alone cannot check out a private repository (GitHub answers 404).
+      contents: read
       pull-requests: read
     outputs:
       image: ${{ steps.filter.outputs.image }}
