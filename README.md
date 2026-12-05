@@ -1,3 +1,35 @@
+# local-notebooklm
+
+This is a private student project based on [Open Notebook](https://github.com/lfnovo/open-notebook) v1.16.0 ([MIT License](LICENSE), Copyright (c) 2024 Luis Novo). It targets a fully local setup: Ollama for the language model and embeddings, and [Speaches](https://github.com/speaches-ai/speaches) (Kokoro for text-to-speech, faster-whisper for speech-to-text) for audio. The upstream README continues below. The `LICENSE` file and its copyright notice are unchanged.
+
+## Fully local setup
+
+[`docker-compose.localhost.yml`](docker-compose.localhost.yml) follows upstream [`examples/docker-compose-full-local.yml`](examples/docker-compose-full-local.yml). The app image is pinned to `lfnovo/open_notebook:1.16.0`, and every published port is bound to `127.0.0.1` because the app has no password unless `OPEN_NOTEBOOK_PASSWORD` is set. The file is not named `*.local.yml` because this repo gitignores that pattern.
+
+```bash
+# optional, before saving any provider credentials
+openssl rand -hex 32   # put the value in .env as OPEN_NOTEBOOK_ENCRYPTION_KEY
+
+docker compose -f docker-compose.localhost.yml up -d
+```
+
+UI: http://127.0.0.1:8502 · API: http://127.0.0.1:5055. Model download commands and the in-app provider steps are in the comments at the bottom of `docker-compose.localhost.yml`. From inside the app container, Ollama is `http://ollama:11434` and Speaches is `http://speaches:8000/v1`.
+
+## Updating from upstream
+
+`main` contains Open Notebook's git history through tag `v1.16.0` (`556f25b4ee6b84352105ab22d2cef45077a442db`). Add the upstream remote once per clone. Do not push to that remote.
+
+```bash
+git remote add upstream https://github.com/lfnovo/open-notebook.git
+git fetch upstream --tags
+git fetch upstream tag v1.x.y
+git merge v1.x.y
+```
+
+Keep `LICENSE` intact when resolving conflicts. If `examples/docker-compose-full-local.yml` changed, re-check `docker-compose.localhost.yml`. Notes on a later Legal / Finance mode are in [`docs/PROJECT_PLAN.md`](docs/PROJECT_PLAN.md).
+
+---
+
 <a id="readme-top"></a>
 
 <!-- [![Contributors][contributors-shield]][contributors-url] -->
