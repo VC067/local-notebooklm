@@ -365,6 +365,15 @@ async def stream_source_chat_response(
         state_values["messages"] = state_values.get("messages", [])
         state_values["source_id"] = source_id
         state_values["model_override"] = model_override
+        from open_notebook.domain.modes import guidance_for_source
+
+        try:
+            state_values["mode_guidance"] = await guidance_for_source(source_id)
+        except Exception as exc:
+            # Mode is extra guidance. A lookup failure must not replace the
+            # answer the model would have produced.
+            logger.warning(f"Notebook mode lookup failed for {source_id}: {exc}")
+            state_values["mode_guidance"] = ""
 
         # Add user message to state
         # Explicit id so a failed turn can remove it from the checkpoint.

@@ -6,6 +6,7 @@ export interface Transformation {
   prompt: string
   apply_default: boolean
   model_id: string | null
+  mode?: 'general' | 'legal' | 'finance'
   created: string
   updated: string
 }
@@ -17,6 +18,7 @@ export interface CreateTransformationRequest {
   prompt: string
   apply_default?: boolean
   model_id?: string | null
+  mode?: 'general' | 'legal' | 'finance'
 }
 
 export interface UpdateTransformationRequest {
@@ -26,6 +28,7 @@ export interface UpdateTransformationRequest {
   prompt?: string
   apply_default?: boolean
   model_id?: string | null
+  mode?: 'general' | 'legal' | 'finance'
 }
 
 export interface ExecuteTransformationRequest {

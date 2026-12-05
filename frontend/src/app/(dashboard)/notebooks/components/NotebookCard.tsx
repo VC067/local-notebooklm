@@ -19,6 +19,7 @@ import { NotebookDeleteDialog } from './NotebookDeleteDialog'
 import { useState } from 'react'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { getDateLocale } from '@/lib/utils/date-locale'
+import { modeLabelKey } from '@/lib/notebook-mode'
 interface NotebookCardProps {
   notebook: NotebookResponse
 }
@@ -125,6 +126,7 @@ export function NotebookCard({ notebook }: NotebookCardProps) {
 
             {/* Item counts footer */}
             <div className="mt-3 flex items-center gap-3 border-t pt-3 text-xs text-muted-foreground">
+              <Badge variant="outline">{t(modeLabelKey(notebook.mode))}</Badge>
               <span className="flex items-center gap-1">
                 <FileText className="h-3 w-3" />
                 <span>{notebook.source_count}</span>

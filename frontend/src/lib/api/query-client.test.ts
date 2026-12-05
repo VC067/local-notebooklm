@@ -11,7 +11,7 @@ vi.mock('./notebooks', () => ({
 const notebook: NotebookResponse = {
   id: 'notebook:1', name: 'Research', description: '', archived: false,
   created: '2026-01-01', updated: '2026-01-01',
-  source_count: 0, note_count: 0,
+  source_count: 0, note_count: 0, mode: 'general',
 }
 const input = { name: notebook.name }
 const httpError = (status: number) => Object.assign(new Error(`HTTP ${status}`), {

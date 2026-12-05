@@ -22,6 +22,7 @@ const notebook: NotebookResponse = {
   updated: '2026-01-02T00:00:00Z',
   source_count: 0,
   note_count: 0,
+  mode: 'general',
 }
 
 describe('NotebookHeader', () => {

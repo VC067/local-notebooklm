@@ -1,6 +1,6 @@
-from typing import List
+from typing import List, Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from loguru import logger
 
 from api.models import (
@@ -13,6 +13,8 @@ from api.models import (
     TransformationUpdate,
 )
 from open_notebook.ai.models import Model
+from open_notebook.domain.modes import normalize_mode
+from open_notebook.domain.notebook import Notebook
 from open_notebook.domain.transformation import DefaultPrompts, Transformation
 from open_notebook.exceptions import InvalidInputError, OpenNotebookError
 from open_notebook.graphs.transformation import graph as transformation_graph
@@ -29,16 +31,32 @@ def _transformation_response(transformation: Transformation) -> TransformationRe
         prompt=transformation.prompt,
         apply_default=transformation.apply_default,
         model_id=transformation.model_id,
+        mode=normalize_mode(getattr(transformation, "mode", None)),
         created=str(transformation.created),
         updated=str(transformation.updated),
     )
 
 
 @router.get("/transformations", response_model=List[TransformationResponse])
-async def get_transformations():
-    """Get all transformations."""
+async def get_transformations(
+    notebook_id: Optional[str] = Query(
+        None,
+        description="When set, return general transformations plus this notebook's mode",
+    ),
+):
+    """Get transformations. A notebook id keeps general rows plus that mode."""
     try:
         transformations = await Transformation.get_all(order_by="name asc")
+        if notebook_id:
+            notebook = await Notebook.get(notebook_id)
+            if not notebook:
+                raise HTTPException(status_code=404, detail="Notebook not found")
+            allowed = {"general", normalize_mode(notebook.mode)}
+            transformations = [
+                item
+                for item in transformations
+                if normalize_mode(getattr(item, "mode", None)) in allowed
+            ]
 
         return [
             _transformation_response(transformation)
@@ -73,6 +91,7 @@ async def create_transformation(transformation_data: TransformationCreate):
             prompt=transformation_data.prompt,
             apply_default=transformation_data.apply_default,
             model_id=transformation_data.model_id,
+            mode=transformation_data.mode,
         )
         await new_transformation.save()
 
@@ -229,6 +248,8 @@ async def update_transformation(
             transformation.prompt = transformation_update.prompt
         if transformation_update.apply_default is not None:
             transformation.apply_default = transformation_update.apply_default
+        if transformation_update.mode is not None:
+            transformation.mode = transformation_update.mode
         if "model_id" in transformation_update.model_fields_set:
             # Validate a newly supplied model reference (allow clearing to None).
             if transformation_update.model_id:

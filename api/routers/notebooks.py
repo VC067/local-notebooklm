@@ -5,6 +5,8 @@ from loguru import logger
 from surrealdb import RecordID
 
 from api.models import (
+    CompareSourcesRequest,
+    CompareSourcesResponse,
     NotebookCreate,
     NotebookDeletePreview,
     NotebookDeleteResponse,
@@ -13,7 +15,8 @@ from api.models import (
     RecentlyViewedResponse,
 )
 from open_notebook.database.repository import ensure_record_id, repo_query
-from open_notebook.domain.notebook import Notebook, Source
+from open_notebook.domain.modes import normalize_mode
+from open_notebook.domain.notebook import Note, Notebook, Source
 from open_notebook.exceptions import (
     InvalidInputError,
     NotFoundError,
@@ -21,6 +24,34 @@ from open_notebook.exceptions import (
 )
 
 router = APIRouter()
+
+
+def _notebook_response(
+    nb, source_count: int = 0, note_count: int = 0
+) -> NotebookResponse:
+    if isinstance(nb, dict):
+        return NotebookResponse(
+            id=str(nb.get("id", "")),
+            name=nb.get("name", ""),
+            description=nb.get("description", "") or "",
+            archived=bool(nb.get("archived", False)),
+            created=str(nb.get("created", "")),
+            updated=str(nb.get("updated", "")),
+            source_count=source_count,
+            note_count=note_count,
+            mode=normalize_mode(nb.get("mode")),
+        )
+    return NotebookResponse(
+        id=nb.id or "",
+        name=nb.name,
+        description=nb.description or "",
+        archived=bool(nb.archived),
+        created=str(nb.created),
+        updated=str(nb.updated),
+        source_count=source_count,
+        note_count=note_count,
+        mode=normalize_mode(nb.mode),
+    )
 
 
 def _last_viewed_sort_key(item: RecentlyViewedResponse) -> str:
@@ -103,13 +134,8 @@ async def get_notebooks(
             result = [nb for nb in result if nb.get("archived") == archived]
 
         return [
-            NotebookResponse(
-                id=str(nb.get("id", "")),
-                name=nb.get("name", ""),
-                description=nb.get("description", ""),
-                archived=nb.get("archived", False),
-                created=str(nb.get("created", "")),
-                updated=str(nb.get("updated", "")),
+            _notebook_response(
+                nb,
                 source_count=nb.get("source_count", 0),
                 note_count=nb.get("note_count", 0),
             )
@@ -133,19 +159,11 @@ async def create_notebook(notebook: NotebookCreate):
         new_notebook = Notebook(
             name=notebook.name,
             description=notebook.description,
+            mode=notebook.mode,
         )
         await new_notebook.save()
 
-        return NotebookResponse(
-            id=new_notebook.id or "",
-            name=new_notebook.name,
-            description=new_notebook.description,
-            archived=new_notebook.archived or False,
-            created=str(new_notebook.created),
-            updated=str(new_notebook.updated),
-            source_count=0,  # New notebook has no sources
-            note_count=0,  # New notebook has no notes
-        )
+        return _notebook_response(new_notebook)
     except InvalidInputError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except HTTPException:
@@ -283,13 +301,8 @@ async def get_notebook(notebook_id: str):
         await _stamp_notebook_view(notebook_id)
 
         nb = result[0]
-        return NotebookResponse(
-            id=str(nb.get("id", "")),
-            name=nb.get("name", ""),
-            description=nb.get("description", ""),
-            archived=nb.get("archived", False),
-            created=str(nb.get("created", "")),
-            updated=str(nb.get("updated", "")),
+        return _notebook_response(
+            nb,
             source_count=nb.get("source_count", 0),
             note_count=nb.get("note_count", 0),
         )
@@ -319,6 +332,8 @@ async def update_notebook(notebook_id: str, notebook_update: NotebookUpdate):
             notebook.description = notebook_update.description or ""
         if notebook_update.archived is not None:
             notebook.archived = notebook_update.archived
+        if notebook_update.mode is not None:
+            notebook.mode = notebook_update.mode
 
         await notebook.save()
 
@@ -333,28 +348,14 @@ async def update_notebook(notebook_id: str, notebook_update: NotebookUpdate):
 
         if result:
             nb = result[0]
-            return NotebookResponse(
-                id=str(nb.get("id", "")),
-                name=nb.get("name", ""),
-                description=nb.get("description", ""),
-                archived=nb.get("archived", False),
-                created=str(nb.get("created", "")),
-                updated=str(nb.get("updated", "")),
+            return _notebook_response(
+                nb,
                 source_count=nb.get("source_count", 0),
                 note_count=nb.get("note_count", 0),
             )
 
         # Fallback if query fails
-        return NotebookResponse(
-            id=notebook.id or "",
-            name=notebook.name,
-            description=notebook.description,
-            archived=notebook.archived or False,
-            created=str(notebook.created),
-            updated=str(notebook.updated),
-            source_count=0,
-            note_count=0,
-        )
+        return _notebook_response(notebook)
     except HTTPException:
         raise
     except NotFoundError:
@@ -368,6 +369,103 @@ async def update_notebook(notebook_id: str, notebook_update: NotebookUpdate):
         raise HTTPException(
             status_code=500, detail=f"Error updating notebook: {str(e)}"
         )
+
+
+@router.post(
+    "/notebooks/{notebook_id}/compare-sources",
+    response_model=CompareSourcesResponse,
+)
+async def compare_sources(notebook_id: str, body: CompareSourcesRequest):
+    """Compare two sources in a legal notebook and save the summary as a note.
+
+    Source text is passed as the human message of the seeded transformation.
+    It is not compiled as a Jinja template.
+    """
+    try:
+        if body.source_a_id == body.source_b_id:
+            raise HTTPException(
+                status_code=400, detail="Pick two different sources to compare"
+            )
+        notebook = await Notebook.get(notebook_id)
+        if normalize_mode(notebook.mode) != "legal":
+            raise HTTPException(
+                status_code=400,
+                detail="Version compare is available on legal notebooks",
+            )
+        sources = await notebook.get_sources(include_full_text=True)
+        by_id = {str(source.id): source for source in sources}
+        source_a = by_id.get(body.source_a_id)
+        source_b = by_id.get(body.source_b_id)
+        if not source_a or not source_b:
+            raise HTTPException(
+                status_code=404,
+                detail="Both sources must belong to this notebook",
+            )
+        text_a = (source_a.full_text or "").strip()
+        text_b = (source_b.full_text or "").strip()
+        if not text_a or not text_b:
+            raise HTTPException(
+                status_code=400,
+                detail="Both sources need extracted text before they can be compared",
+            )
+
+        rows = await repo_query(
+            "SELECT * FROM transformation WHERE name = $name LIMIT 1",
+            {"name": "legal_version_compare"},
+        )
+        if not rows:
+            raise HTTPException(
+                status_code=500,
+                detail="The version-compare transformation is not installed",
+            )
+        from open_notebook.domain.source_compare import build_compare_text
+        from open_notebook.domain.transformation import Transformation
+        from open_notebook.graphs.transformation import graph as transformation_graph
+
+        transformation = Transformation(**rows[0])
+        # LangGraph's typed overloads require the full state type.
+        result = await transformation_graph.ainvoke(  # type: ignore[call-overload]
+            dict(
+                input_text=build_compare_text(
+                    str(source_a.id),
+                    source_a.title,
+                    text_a,
+                    str(source_b.id),
+                    source_b.title,
+                    text_b,
+                ),
+                transformation=transformation,
+                source=None,
+            ),
+            config=dict(configurable={}),
+        )
+        output = (result or {}).get("output") or ""
+        if not str(output).strip():
+            raise HTTPException(
+                status_code=500, detail="The comparison returned no text"
+            )
+        note = Note(
+            title=(
+                "Version compare: "
+                f"{source_a.title or 'Untitled'} and {source_b.title or 'Untitled'}"
+            ),
+            content=str(output),
+            note_type="ai",
+        )
+        await note.save()
+        await note.add_to_notebook(str(notebook.id))
+        return CompareSourcesResponse(output=str(output), note_id=note.id or "")
+    except HTTPException:
+        raise
+    except NotFoundError:
+        raise HTTPException(status_code=404, detail="Notebook not found")
+    except InvalidInputError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except OpenNotebookError:
+        raise
+    except Exception as e:
+        logger.exception(f"Error comparing sources in {notebook_id}: {e}")
+        raise HTTPException(status_code=500, detail="Error comparing sources")
 
 
 @router.post("/notebooks/{notebook_id}/sources/{source_id}")

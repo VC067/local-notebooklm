@@ -11,6 +11,7 @@ import { Transformation } from '@/lib/types/transformations'
 import { useDeleteTransformation } from '@/lib/hooks/use-transformations'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { cn } from '@/lib/utils'
+import { modeLabelKey } from '@/lib/notebook-mode'
 
 interface TransformationCardProps {
   transformation: Transformation
@@ -48,6 +49,7 @@ export function TransformationCard({ transformation, onPlayground, onEdit }: Tra
                       <span className="text-sm text-muted-foreground">{transformation.description}</span>
                     )}
                   </div>
+                  <Badge variant="outline">{t(modeLabelKey(transformation.mode))}</Badge>
                   {transformation.apply_default && (
                     <Badge variant="secondary">{t('common.default')}</Badge>
                   )}

@@ -36,6 +36,22 @@ async def _resolve_model_config(
     return (provider, model.name, config)
 
 
+async def default_language_model_id() -> Optional[str]:
+    """Default chat model, used when a podcast profile does not name one.
+
+    A missing database (tests, or a profile opened before setup) is treated
+    as "no default" so the caller can raise its usual configuration error.
+    """
+    try:
+        from open_notebook.ai.models import DefaultModels
+
+        defaults = await DefaultModels.get_instance()
+    except Exception as exc:
+        logger.debug(f"No default chat model available for podcast fallback: {exc}")
+        return None
+    return defaults.default_chat_model or None
+
+
 class EpisodeProfile(ObjectModel):
     """
     Episode Profile - Simplified podcast configuration.
@@ -99,24 +115,28 @@ class EpisodeProfile(ObjectModel):
         return data
 
     async def resolve_outline_config(self) -> Tuple[str, str, dict]:
-        """Resolve outline model -> (provider, model_name, config_dict)"""
-        if not self.outline_llm:
+        """Resolve outline model -> (provider, model_name, config_dict).
+
+        An empty outline model uses the default chat model so a local profile
+        can run on Ollama without a hard-coded provider record.
+        """
+        model_id = self.outline_llm or await default_language_model_id()
+        if not model_id:
             raise ValueError(
                 f"Episode profile '{self.name}' has no outline model configured. "
                 "Please update the profile to select an outline model."
             )
-        return await _resolve_model_config(self.outline_llm, max_tokens=self.max_tokens)
+        return await _resolve_model_config(model_id, max_tokens=self.max_tokens)
 
     async def resolve_transcript_config(self) -> Tuple[str, str, dict]:
-        """Resolve transcript model -> (provider, model_name, config_dict)"""
-        if not self.transcript_llm:
+        """Resolve transcript model -> (provider, model_name, config_dict)."""
+        model_id = self.transcript_llm or await default_language_model_id()
+        if not model_id:
             raise ValueError(
                 f"Episode profile '{self.name}' has no transcript model configured. "
                 "Please update the profile to select a transcript model."
             )
-        return await _resolve_model_config(
-            self.transcript_llm, max_tokens=self.max_tokens
-        )
+        return await _resolve_model_config(model_id, max_tokens=self.max_tokens)
 
     @classmethod
     async def get_by_name(cls, name: str) -> Optional["EpisodeProfile"]:

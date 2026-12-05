@@ -1,5 +1,6 @@
 name: Build and Release
 
+# Manual only. Publishing a GitHub release must not push images to a registry.
 on:
   workflow_dispatch:
     inputs:
@@ -8,8 +9,6 @@ on:
         required: true
         default: false
         type: boolean
-  release:
-    types: [published]
 
 permissions:
   contents: read

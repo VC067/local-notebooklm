@@ -1,8 +1,8 @@
 # Project plan: Legal and Finance modes
 
-Planning notes only. Nothing in this file is implemented. The goal of a later change is a notebook mode, `general` (today's behavior), `legal`, or `finance`, on top of Open Notebook v1.16.0, still running fully locally.
+The notebook mode described below is implemented. A notebook has `mode`: `general` (the default), `legal`, or `finance`. The field is migration 29. Legal and finance transformations are migration 30. Podcast profiles that use the default chat model and Kokoro voices (`af_bella`, `am_adam`, `af_sarah`) are migration 31. Chat, source chat, and Ask receive that guidance as the `mode_guidance` variable. User text is not compiled as Jinja.
 
-There is no mode field today. A notebook (`open_notebook/domain/notebook.py`, table `notebook`) stores `name`, `description`, `archived`, and `last_viewed_at`. Description is already interpolated into the chat prompt, but it is free text the user edits, not a switch.
+The rest of this file is the original map of the hooks. It is kept so a later upstream merge can see why the field was added.
 
 ## Where a mode should plug in
 

@@ -1,0 +1,85 @@
+-- Migration 31: local podcast profiles.
+-- business_analysis no longer depends on OpenAI voice names. Outline and
+-- transcript models stay unset so generation uses the default chat model
+-- (Ollama on the local stack). Speakers use Kokoro voice ids. The default
+-- text-to-speech model should be the Kokoro model registered in the UI.
+-- Legal and finance profiles follow the same pattern.
+
+UPDATE speaker_profile SET speakers = [
+    {
+        name: "Marcus Thompson",
+        voice_id: "af_bella",
+        backstory: "Former strategy consultant and startup advisor. Reads filings for what the numbers imply.",
+        personality: "Strategic, data-driven, and careful to separate a figure in the source from a guess."
+    },
+    {
+        name: "Elena Vasquez",
+        voice_id: "am_adam",
+        backstory: "Operator and investor. Focuses on what the business would actually do next.",
+        personality: "Practical and direct. Asks what a number changes."
+    },
+    {
+        name: "Johny Bing",
+        voice_id: "af_sarah",
+        backstory: "A skeptical third voice who questions the story the numbers are used to tell.",
+        personality: "Challenges claims and asks for the line in the source."
+    }
+] WHERE name = "business_panel";
+
+UPDATE episode_profile SET description = "Business-focused analysis. Uses the default chat model and the default text-to-speech model. On the local stack those are Ollama and Kokoro. Speaker voice ids are Kokoro voices such as af_bella." WHERE name = "business_analysis";
+
+INSERT INTO speaker_profile {
+    name: "legal_panel",
+    description: "Two speakers for a legal source. Voice ids are Kokoro voices. The voice model is the default text-to-speech model.",
+    speakers: [
+        {
+            name: "Counsel One",
+            voice_id: "af_bella",
+            backstory: "Reads contracts for obligations, defined terms, and deadlines.",
+            personality: "Precise and cautious. Quotes the clause before drawing a conclusion."
+        },
+        {
+            name: "Counsel Two",
+            voice_id: "am_adam",
+            backstory: "Asks what a clause requires someone to do in practice.",
+            personality: "Plain-spoken. Flags risk without inventing a case."
+        }
+    ]
+};
+
+INSERT INTO episode_profile {
+    name: "legal_briefing",
+    description: "Walk through a legal source. Uses the default chat model and the default text-to-speech model (Ollama and Kokoro on the local stack).",
+    default_briefing: "Explain this source for a study group. Cover obligations, defined terms, deadlines, and risk. Quote the source. Close by saying this is a study aid, not legal advice.",
+    num_segments: 5
+};
+
+UPDATE episode_profile SET speaker_config = (SELECT VALUE id FROM ONLY speaker_profile WHERE name = "legal_panel" LIMIT 1) WHERE name = "legal_briefing";
+
+INSERT INTO speaker_profile {
+    name: "finance_panel",
+    description: "Two speakers for a financial source. Voice ids are Kokoro voices. The voice model is the default text-to-speech model.",
+    speakers: [
+        {
+            name: "Analyst One",
+            voice_id: "af_bella",
+            backstory: "Reads statements, risk factors, and guidance, and keeps figures tied to the page they came from.",
+            personality: "Shows the formula and the inputs before stating a ratio."
+        },
+        {
+            name: "Analyst Two",
+            voice_id: "am_adam",
+            backstory: "Compares periods and asks which covenant or KPI actually moved.",
+            personality: "Skeptical of round numbers that the source does not print."
+        }
+    ]
+};
+
+INSERT INTO episode_profile {
+    name: "finance_briefing",
+    description: "Walk through a financial source. Uses the default chat model and the default text-to-speech model (Ollama and Kokoro on the local stack).",
+    default_briefing: "Explain the figures, the risks, and what changed across periods. Show which numbers come from the source. Close by saying this is a study aid, not financial advice.",
+    num_segments: 5
+};
+
+UPDATE episode_profile SET speaker_config = (SELECT VALUE id FROM ONLY speaker_profile WHERE name = "finance_panel" LIMIT 1) WHERE name = "finance_briefing";

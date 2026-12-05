@@ -1,0 +1,2 @@
+-- Roll back notebook mode.
+REMOVE FIELD IF EXISTS mode ON TABLE notebook;

@@ -25,6 +25,12 @@ vi.mock('@/lib/api/insights', () => ({
   },
 }))
 
+vi.mock('@/lib/api/notebooks', () => ({
+  notebooksApi: {
+    list: vi.fn().mockResolvedValue([]),
+  },
+}))
+
 vi.mock('@/lib/api/transformations', () => ({
   transformationsApi: {
     list: vi.fn().mockResolvedValue([]),

@@ -1,0 +1,5 @@
+-- Migration 29: per-notebook mode (general, legal, finance).
+-- Existing notebooks stay general. The API rejects any other value.
+
+DEFINE FIELD IF NOT EXISTS mode ON TABLE notebook TYPE string DEFAULT "general";
+UPDATE notebook SET mode = "general" WHERE mode = NONE OR mode = NULL OR mode = "";

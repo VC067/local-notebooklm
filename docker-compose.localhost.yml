@@ -2,12 +2,15 @@
 #
 # Derived from examples/docker-compose-full-local.yml at Open Notebook v1.16.0.
 # That upstream example is left unchanged. Differences here:
-#   - App image pinned to lfnovo/open_notebook:1.16.0 (matches this checkout).
+#   - The app image is built from this repository's Dockerfile (target
+#     runtime), so notebook modes and the seeded prompts are included.
+#     It is not the upstream published image.
 #   - Every published port is bound to 127.0.0.1. The UI has no password
 #     unless OPEN_NOTEBOOK_PASSWORD is set, and SurrealDB, Ollama, and
 #     Speaches have no real authentication either.
 #   - Background jobs run one at a time so a single local model is not
 #     hit with parallel requests.
+#   - GOOGLE_API_KEY is optional and empty. Leave it empty to stay on Ollama.
 #
 # The filename is docker-compose.localhost.yml on purpose. This repo
 # gitignores *.local.yml, which is reserved for untracked personal overrides.
@@ -76,7 +79,12 @@ services:
     # and add the same GPU reservation shown on the ollama service.
 
   open_notebook:
-    image: lfnovo/open_notebook:1.16.0
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    image: local-notebooklm:local
+    pull_policy: build
     ports:
       - "127.0.0.1:8502:8502" # Web UI
       - "127.0.0.1:5055:5055" # REST API
@@ -91,6 +99,9 @@ services:
       - SURREAL_DATABASE=open_notebook
 
       - OLLAMA_API_BASE=http://ollama:11434
+      # Empty by default. Set only for the Gemini testing path in the README.
+      # A key here sends document text to Google.
+      - GOOGLE_API_KEY=${GOOGLE_API_KEY:-}
 
       # One background job at a time. Upstream's default is 5, which
       # overloads a single local model.
@@ -102,7 +113,6 @@ services:
       - ollama
       - speaches
     restart: always
-    pull_policy: always
 
 volumes:
   ollama_models:
@@ -114,9 +124,9 @@ volumes:
 #
 # Run these from the repository root.
 #
-# Ollama language models (pick one to start):
+# Ollama language model (small, recommended) and a larger option:
+#   docker compose -f docker-compose.localhost.yml exec ollama ollama pull llama3.2
 #   docker compose -f docker-compose.localhost.yml exec ollama ollama pull llama3.1
-#   docker compose -f docker-compose.localhost.yml exec ollama ollama pull mistral
 #
 # Ollama embeddings (needed for vector search):
 #   docker compose -f docker-compose.localhost.yml exec ollama ollama pull nomic-embed-text
@@ -148,9 +158,10 @@ volumes:
 #      Speech-to-Text: the faster-whisper model
 #
 # 4. Podcast voices — Podcasts → Profiles
-#      The profiles shipped by upstream use OpenAI voice names (nova, alloy).
-#      Edit each speaker's Voice ID to a Kokoro voice such as af_bella,
-#      and select the Speaches TTS model as the voice model.
+#      business_analysis, legal_briefing, and finance_briefing use Kokoro
+#      voice ids (af_bella, am_adam, af_sarah) and the default chat model.
+#      Set Text-to-Speech to the Kokoro model. tech_discussion and
+#      solo_expert still use the upstream OpenAI voice names until edited.
 #      See docs/5-CONFIGURATION/local-tts.md.
 #
 # ==========================================

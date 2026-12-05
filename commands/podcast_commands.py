@@ -15,6 +15,7 @@ from open_notebook.podcasts.models import (
     PodcastEpisode,
     SpeakerProfile,
     _resolve_model_config,
+    default_language_model_id,
 )
 from open_notebook.utils.model_utils import full_model_dump
 
@@ -212,13 +213,15 @@ async def generate_podcast_command(
         )
         await episode.save()
 
-        # 2. Validate that model registry fields are populated
-        if not episode_profile.outline_llm:
+        # 2. A profile may omit its own models and use the default chat model
+        # (Ollama, once that default is set). With neither, fail the same way
+        # as before so the saved episode shows the configuration error.
+        if not episode_profile.outline_llm and not await default_language_model_id():
             raise ValueError(
                 f"Episode profile '{episode_profile.name}' has no outline model configured. "
                 "Please update the profile to select an outline model."
             )
-        if not episode_profile.transcript_llm:
+        if not episode_profile.transcript_llm and not await default_language_model_id():
             raise ValueError(
                 f"Episode profile '{episode_profile.name}' has no transcript model configured. "
                 "Please update the profile to select a transcript model."

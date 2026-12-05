@@ -1,0 +1,105 @@
+-- Migration 30: mode on transformations, plus legal and finance seeds.
+-- Built-in rows from migration 5 stay mode = general.
+-- Prompts are stored as data. The runner passes them as a variable, not as template source.
+
+DEFINE FIELD IF NOT EXISTS mode ON TABLE transformation TYPE string DEFAULT "general";
+UPDATE transformation SET mode = "general" WHERE mode = NONE OR mode = NULL OR mode = "";
+
+INSERT INTO transformation [
+    {
+        name: 'legal_clause_inventory',
+        title: 'Clause inventory',
+        description: 'List the clauses in this document.',
+        prompt: '# TASK\n\nProduce a clause inventory. For each clause give a short heading or location, what the clause does, a quote, and the source id.\n\n# CITATIONS\n\nCite every claim with a short quote from the source and the source id in brackets, using the id exactly as it appears. If the source does not support a point, say that it does not. Do not invent names, dates, holdings, or citations.\n\nEnd with this sentence: This is a study aid, not legal advice. Verify every quote and citation against the source before relying on it.',
+        apply_default: false,
+        mode: 'legal'
+    },
+    {
+        name: 'legal_risk_flags',
+        title: 'Contract risk flags',
+        description: 'Flag contract risks and give each one a severity.',
+        prompt: '# TASK\n\nProduce contract risk flags. Use a markdown table with columns Severity, Issue, Why it matters, Source quote. Severity must be high, medium, or low. Put the source id in the quote cell.\n\n# CITATIONS\n\nCite every claim with a short quote from the source and the source id in brackets, using the id exactly as it appears. If the source does not support a point, say that it does not. Do not invent names, dates, holdings, or citations.\n\nEnd with this sentence: This is a study aid, not legal advice. Verify every quote and citation against the source before relying on it.',
+        apply_default: false,
+        mode: 'legal'
+    },
+    {
+        name: 'legal_defined_terms',
+        title: 'Defined-terms glossary',
+        description: 'Extract terms that the document defines.',
+        prompt: '# TASK\n\nProduce a defined-terms glossary. Use a markdown table with columns Term, Definition quote, Where defined, Source id. Include only terms the document defines. Do not supply outside definitions.\n\n# CITATIONS\n\nCite every claim with a short quote from the source and the source id in brackets, using the id exactly as it appears. If the source does not support a point, say that it does not. Do not invent names, dates, holdings, or citations.\n\nEnd with this sentence: This is a study aid, not legal advice. Verify every quote and citation against the source before relying on it.',
+        apply_default: false,
+        mode: 'legal'
+    },
+    {
+        name: 'legal_obligations',
+        title: 'Obligations and deadlines',
+        description: 'Track who must do what, and by when.',
+        prompt: '# TASK\n\nProduce an obligations and deadlines tracker. Use a markdown table with exactly these columns: Party, Obligation, Due date, Source quote. If a due date is not stated, write not stated. Put the source id in the quote cell.\n\n# CITATIONS\n\nCite every claim with a short quote from the source and the source id in brackets, using the id exactly as it appears. If the source does not support a point, say that it does not. Do not invent names, dates, holdings, or citations.\n\nEnd with this sentence: This is a study aid, not legal advice. Verify every quote and citation against the source before relying on it.',
+        apply_default: false,
+        mode: 'legal'
+    },
+    {
+        name: 'legal_citations',
+        title: 'Case and statute citations',
+        description: 'Table the cases and statutes the document actually cites.',
+        prompt: '# TASK\n\nProduce a case and statute citation table. Use a markdown table with columns Citation, What the source says it stands for, Quote, Source id. Include only authorities written in the source.\n\n# CITATIONS\n\nCite every claim with a short quote from the source and the source id in brackets, using the id exactly as it appears. If the source does not support a point, say that it does not. Do not invent names, dates, holdings, or citations.\n\nEnd with this sentence: This is a study aid, not legal advice. Verify every quote and citation against the source before relying on it.',
+        apply_default: false,
+        mode: 'legal'
+    },
+    {
+        name: 'legal_version_compare',
+        title: 'Version compare',
+        description: 'Summarize how two versions of a document differ.',
+        prompt: '# TASK\n\nThe input contains SOURCE A and SOURCE B, each with an id, a title, and text. Write a plain-language change summary: what was added, what was removed, and what was rewritten. Quote both sides and cite both source ids. If one side has no text, say which side is missing instead of guessing the changes.\n\n# CITATIONS\n\nCite every claim with a short quote from the source and the source id in brackets, using the id exactly as it appears. If the source does not support a point, say that it does not. Do not invent names, dates, holdings, or citations.\n\nEnd with this sentence: This is a study aid, not legal advice. Verify every quote and citation against the source before relying on it.',
+        apply_default: false,
+        mode: 'legal'
+    },
+    {
+        name: 'finance_risk_digest',
+        title: 'Risk factors and MD&A digest',
+        description: 'Digest risk factors and the management discussion.',
+        prompt: '# TASK\n\nDigest the risk factors and any management discussion. Group the points. For each point give a one-line takeaway, a quote, and the source id.\n\n# CITATIONS\n\nCite every claim with a short quote from the source and the source id in brackets, using the id exactly as it appears. If a figure or term is not in the source, say that it is missing. Do not invent numbers.\n\nEnd with this sentence: This is a study aid, not financial advice. Verify every figure and quote against the source before relying on it.',
+        apply_default: false,
+        mode: 'finance'
+    },
+    {
+        name: 'finance_earnings_brief',
+        title: 'Earnings-call brief',
+        description: 'Brief an earnings call or earnings release.',
+        prompt: '# TASK\n\nWrite an earnings brief: what management reported, what changed versus the prior period if the source says so, and which questions were left open. Quote the source and cite the source id.\n\n# CITATIONS\n\nCite every claim with a short quote from the source and the source id in brackets, using the id exactly as it appears. If a figure or term is not in the source, say that it is missing. Do not invent numbers.\n\nEnd with this sentence: This is a study aid, not financial advice. Verify every figure and quote against the source before relying on it.',
+        apply_default: false,
+        mode: 'finance'
+    },
+    {
+        name: 'finance_statement_tables',
+        title: 'Financial statement tables',
+        description: 'Turn financial statements into markdown tables.',
+        prompt: '# TASK\n\nExtract financial statement lines into markdown tables. Keep the periods as column headers. Copy figures as printed. Do not recompute a line that the source does not show. Cite the source id under each table.\n\n# CITATIONS\n\nCite every claim with a short quote from the source and the source id in brackets, using the id exactly as it appears. If a figure or term is not in the source, say that it is missing. Do not invent numbers.\n\nEnd with this sentence: This is a study aid, not financial advice. Verify every figure and quote against the source before relying on it.',
+        apply_default: false,
+        mode: 'finance'
+    },
+    {
+        name: 'finance_ratios',
+        title: 'Ratio analysis',
+        description: 'Compute ratios and show the formula and the inputs.',
+        prompt: '# TASK\n\nAnalyze ratios that the figures support. For each ratio show the formula, each input with its value and a quote, and the result. If an input is missing, skip the result and say which input is missing.\n\n# CITATIONS\n\nCite every claim with a short quote from the source and the source id in brackets, using the id exactly as it appears. If a figure or term is not in the source, say that it is missing. Do not invent numbers.\n\nEnd with this sentence: This is a study aid, not financial advice. Verify every figure and quote against the source before relying on it.',
+        apply_default: false,
+        mode: 'finance'
+    },
+    {
+        name: 'finance_period_compare',
+        title: 'Period-over-period comparison',
+        description: 'Compare figures across periods in the document.',
+        prompt: '# TASK\n\nCompare periods that the source reports. Use a markdown table with columns Item, Earlier period, Later period, Change, Source quote. Describe the change in plain language. Do not invent a period the source does not contain.\n\n# CITATIONS\n\nCite every claim with a short quote from the source and the source id in brackets, using the id exactly as it appears. If a figure or term is not in the source, say that it is missing. Do not invent numbers.\n\nEnd with this sentence: This is a study aid, not financial advice. Verify every figure and quote against the source before relying on it.',
+        apply_default: false,
+        mode: 'finance'
+    },
+    {
+        name: 'finance_kpi_covenants',
+        title: 'KPIs, guidance, and covenants',
+        description: 'Extract KPIs, guidance, and covenants.',
+        prompt: '# TASK\n\nExtract KPIs, guidance, and covenants. Use a markdown table with columns Item, Type, Value or threshold, Source quote. Type must be KPI, guidance, or covenant. Put the source id in the quote cell.\n\n# CITATIONS\n\nCite every claim with a short quote from the source and the source id in brackets, using the id exactly as it appears. If a figure or term is not in the source, say that it is missing. Do not invent numbers.\n\nEnd with this sentence: This is a study aid, not financial advice. Verify every figure and quote against the source before relying on it.',
+        apply_default: false,
+        mode: 'finance'
+    }
+];

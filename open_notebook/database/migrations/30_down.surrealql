@@ -1,0 +1,3 @@
+-- Remove the legal and finance seeds and the mode field.
+DELETE transformation WHERE name IN ['legal_clause_inventory', 'legal_risk_flags', 'legal_defined_terms', 'legal_obligations', 'legal_citations', 'legal_version_compare', 'finance_risk_digest', 'finance_earnings_brief', 'finance_statement_tables', 'finance_ratios', 'finance_period_compare', 'finance_kpi_covenants'];
+REMOVE FIELD IF EXISTS mode ON TABLE transformation;

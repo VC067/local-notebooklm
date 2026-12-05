@@ -349,6 +349,11 @@ async def execute_chat(request: ExecuteChatRequest):
         state_values["context"] = request.context
         state_values["notebook"] = notebook
         state_values["model_override"] = model_override
+        from open_notebook.domain.modes import guidance_for_mode
+
+        state_values["mode_guidance"] = guidance_for_mode(
+            getattr(notebook, "mode", None)
+        )
 
         # Add user message to state
         from langchain_core.messages import HumanMessage

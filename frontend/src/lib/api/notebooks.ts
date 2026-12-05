@@ -6,6 +6,8 @@ import {
   UpdateNotebookRequest,
   NotebookDeletePreview,
   NotebookDeleteResponse,
+  CompareSourcesRequest,
+  CompareSourcesResponse,
 } from '@/lib/types/api'
 
 export const notebooksApi = {
@@ -57,6 +59,14 @@ export const notebooksApi = {
 
   removeSource: async (notebookId: string, sourceId: string) => {
     const response = await apiClient.delete(`/notebooks/${notebookId}/sources/${sourceId}`)
+    return response.data
+  },
+
+  compareSources: async (notebookId: string, data: CompareSourcesRequest) => {
+    const response = await apiClient.post<CompareSourcesResponse>(
+      `/notebooks/${notebookId}/compare-sources`,
+      data,
+    )
     return response.data
   },
 }

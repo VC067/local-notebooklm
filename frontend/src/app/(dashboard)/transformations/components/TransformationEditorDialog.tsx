@@ -38,6 +38,7 @@ const transformationSchema = z.object({
   prompt: z.string().min(1),
   apply_default: z.boolean().optional(),
   model_id: z.string().nullable().optional(),
+  mode: z.enum(['general', 'legal', 'finance']),
 })
 
 type TransformationFormData = z.infer<typeof transformationSchema>
@@ -56,6 +57,7 @@ export function TransformationEditorDialog({ open, onOpenChange, transformation 
   const descriptionId = useId()
   const promptId = useId()
   const modelId = useId()
+  const modeId = useId()
   const isEditing = Boolean(transformation)
   const { data: fetchedTransformation, isLoading } = useTransformation(transformation?.id ?? '', {
     enabled: open && Boolean(transformation?.id),
@@ -83,6 +85,7 @@ export function TransformationEditorDialog({ open, onOpenChange, transformation 
       prompt: '',
       apply_default: false,
       model_id: null,
+      mode: 'general',
     },
   })
 
@@ -95,6 +98,7 @@ export function TransformationEditorDialog({ open, onOpenChange, transformation 
         prompt: '',
         apply_default: false,
         model_id: null,
+        mode: 'general',
       })
       return
     }
@@ -107,6 +111,7 @@ export function TransformationEditorDialog({ open, onOpenChange, transformation 
       prompt: source?.prompt ?? '',
       apply_default: source?.apply_default ?? false,
       model_id: source?.model_id ?? null,
+      mode: source?.mode ?? 'general',
     })
   }, [open, transformation, fetchedTransformation, reset])
 
@@ -122,6 +127,7 @@ export function TransformationEditorDialog({ open, onOpenChange, transformation 
           prompt: data.prompt,
           apply_default: Boolean(data.apply_default),
           model_id: data.model_id || null,
+          mode: data.mode,
         },
       })
       queryClient.invalidateQueries({ queryKey: TRANSFORMATION_QUERY_KEYS.transformation(transformation.id) })
@@ -133,6 +139,7 @@ export function TransformationEditorDialog({ open, onOpenChange, transformation 
         prompt: data.prompt,
         apply_default: Boolean(data.apply_default),
         model_id: data.model_id || null,
+        mode: data.mode,
       })
     }
 
@@ -238,6 +245,26 @@ export function TransformationEditorDialog({ open, onOpenChange, transformation 
                       )}
                     />
                   </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor={modeId}>{t('notebooks.mode')}</Label>
+                  <Controller
+                    control={control}
+                    name="mode"
+                    render={({ field }) => (
+                      <select
+                        id={modeId}
+                        className="border-input bg-background h-9 w-full rounded-md border px-2 text-sm"
+                        value={field.value}
+                        onChange={(event) => field.onChange(event.target.value)}
+                      >
+                        <option value="general">{t('notebooks.modeGeneral')}</option>
+                        <option value="legal">{t('notebooks.modeLegal')}</option>
+                        <option value="finance">{t('notebooks.modeFinance')}</option>
+                      </select>
+                    )}
+                  />
                 </div>
 
                 <div className="flex items-center gap-2">

@@ -1,15 +1,9 @@
 name: Development Build
 
+# Manual only. Automatic image builds publish to upstream registries and
+# spend Actions minutes on a private repository. Lint, typecheck, and tests
+# stay in test.yml.
 on:
-  pull_request:
-    branches: [ main ]
-  push:
-    branches: [ main ]
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
-      - 'notebooks/**'
-      - '.github/workflows/claude*.yml'
   workflow_dispatch:
     inputs:
       platform:
