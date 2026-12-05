@@ -1,5 +1,5 @@
 import operator
-from typing import Annotated, List
+from typing import Annotated, List, NotRequired
 
 from ai_prompter import Prompter
 from langchain_core.output_parsers.pydantic import PydanticOutputParser
@@ -35,6 +35,7 @@ class SubGraphState(TypedDict):
     answer: str
     ids: list  # Added for provide_answer function
     notebook_ids: list  # Notebook scope forwarded from ThreadState (#574, #87)
+    mode_guidance: NotRequired[str]
 
 
 class Search(BaseModel):
@@ -60,6 +61,8 @@ class ThreadState(TypedDict):
     # Optional notebook scope: when non-empty, every search the strategy fans
     # out runs only against sources/notes linked to these notebooks (#574, #87).
     notebook_ids: list
+    # Developer-authored mode text. Never user-written template source.
+    mode_guidance: NotRequired[str]
 
 
 async def call_model_with_messages(state: ThreadState, config: RunnableConfig) -> dict:
@@ -118,7 +121,7 @@ async def trigger_queries(state: ThreadState, config: RunnableConfig):
                 "instructions": s.instructions,
                 "term": s.term,
                 "notebook_ids": state.get("notebook_ids") or [],
-                # "type": s.type,
+                "mode_guidance": state.get("mode_guidance") or "",
             },
         )
         for s in state["strategy"].searches

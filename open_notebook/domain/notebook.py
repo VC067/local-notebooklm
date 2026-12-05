@@ -39,6 +39,7 @@ class Notebook(ObjectModel):
     description: str
     archived: Optional[bool] = False
     last_viewed_at: Optional[datetime] = None
+    mode: Literal["general", "legal", "finance"] = "general"
 
     @field_validator("name")
     @classmethod
@@ -46,6 +47,13 @@ class Notebook(ObjectModel):
         if not v.strip():
             raise InvalidInputError("Notebook name cannot be empty")
         return v
+
+    @field_validator("mode", mode="before")
+    @classmethod
+    def mode_must_be_known(cls, v):
+        from open_notebook.domain.modes import require_mode
+
+        return require_mode(v)
 
     async def get_sources(self, include_full_text: bool = False) -> List["Source"]:
         try:

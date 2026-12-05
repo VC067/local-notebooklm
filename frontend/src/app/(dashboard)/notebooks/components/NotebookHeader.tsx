@@ -10,7 +10,9 @@ import { NotebookDeleteDialog } from './NotebookDeleteDialog'
 import { formatDistanceToNow } from 'date-fns'
 import { getDateLocale } from '@/lib/utils/date-locale'
 import { InlineEdit } from '@/components/common/InlineEdit'
+import { CompareSourcesDialog } from '@/components/notebooks/CompareSourcesDialog'
 import { useTranslation } from '@/lib/hooks/use-translation'
+import { NotebookMode } from '@/lib/notebook-mode'
 
 interface NotebookHeaderProps {
   notebook: NotebookResponse
@@ -20,6 +22,7 @@ export function NotebookHeader({ notebook }: NotebookHeaderProps) {
   const { t, language } = useTranslation()
   const dfLocale = getDateLocale(language)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
+  const [showCompareDialog, setShowCompareDialog] = useState(false)
   
   const updateNotebook = useUpdateNotebook()
 
@@ -68,6 +71,15 @@ export function NotebookHeader({ notebook }: NotebookHeaderProps) {
               )}
             </div>
             <div className="flex gap-2">
+              {(notebook.mode || 'general') === 'legal' && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowCompareDialog(true)}
+                >
+                  {t('notebooks.compareSources')}
+                </Button>
+              )}
               <Button
                 variant="outline"
                 size="sm"
@@ -100,6 +112,26 @@ export function NotebookHeader({ notebook }: NotebookHeaderProps) {
           {/* Signature: one short flat fern underline — one hue, no show */}
           <div aria-hidden className="h-[3px] w-14 rounded-[1px] bg-fern" />
 
+          <div className="flex items-center gap-2 pt-1">
+            <label htmlFor="notebook-mode" className="text-xs text-muted-foreground">
+              {t('notebooks.mode')}
+            </label>
+            <select
+              id="notebook-mode"
+              className="border-input bg-background h-8 rounded-md border px-2 text-sm"
+              value={notebook.mode || 'general'}
+              onChange={(event) => {
+                const mode = event.target.value as NotebookMode
+                if (mode === (notebook.mode || 'general')) return
+                updateNotebook.mutate({ id: notebook.id, data: { mode } })
+              }}
+            >
+              <option value="general">{t('notebooks.modeGeneral')}</option>
+              <option value="legal">{t('notebooks.modeLegal')}</option>
+              <option value="finance">{t('notebooks.modeFinance')}</option>
+            </select>
+          </div>
+
           <InlineEdit
             id="notebook-description"
             name="notebook-description"
@@ -119,6 +151,13 @@ export function NotebookHeader({ notebook }: NotebookHeaderProps) {
         </div>
       </div>
 
+      {showCompareDialog && (
+        <CompareSourcesDialog
+          open={showCompareDialog}
+          onOpenChange={setShowCompareDialog}
+          notebookId={notebook.id}
+        />
+      )}
       <NotebookDeleteDialog
         open={showDeleteDialog}
         onOpenChange={setShowDeleteDialog}

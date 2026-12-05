@@ -29,6 +29,7 @@ import { useTranslation } from '@/lib/hooks/use-translation'
 import { getApiUrl } from '@/lib/config'
 import { filesTooLargeForProxy, PROXY_UPLOAD_DOCS_URL, uploadsUseFrontendProxy } from '@/lib/upload-proxy'
 import { PROXY_MAX_UPLOAD_MB } from '../../lib/upload-limits'
+import { transformationVisibleForModes } from '@/lib/notebook-mode'
 
 const MAX_BATCH_SIZE = 50
 
@@ -132,6 +133,13 @@ export function AddSourceDialog({
   const createSource = useCreateSource()
   const { data: notebooks = [], isLoading: notebooksLoading } = useNotebooks()
   const { data: transformations = [], isLoading: transformationsLoading } = useTransformations()
+  const visibleTransformations = useMemo(() => {
+    if (selectedNotebooks.length === 0) return transformations
+    const modes = notebooks
+      .filter((notebook) => selectedNotebooks.includes(notebook.id))
+      .map((notebook) => notebook.mode || 'general')
+    return transformations.filter((item) => transformationVisibleForModes(item.mode, modes))
+  }, [transformations, notebooks, selectedNotebooks])
   const { data: settings } = useSettings()
 
   // Form setup
@@ -680,7 +688,7 @@ export function AddSourceDialog({
               <ProcessingStep
                 // @ts-expect-error - Type inference issue with zod schema
                 control={control}
-                transformations={transformations}
+                transformations={visibleTransformations}
                 selectedTransformations={selectedTransformations}
                 onToggleTransformation={handleTransformationToggle}
                 loading={transformationsLoading}

@@ -66,6 +66,8 @@ import { formatDateTime, getDateLocale } from '@/lib/utils/date-locale'
 import { markdownPreview } from '@/lib/utils/markdown-preview'
 import { toast } from 'sonner'
 import { useTranslation } from '@/lib/hooks/use-translation'
+import { useNotebooks } from '@/lib/hooks/use-notebooks'
+import { modeLabelKey, transformationVisibleForModes } from '@/lib/notebook-mode'
 import { SourceInsightDialog } from '@/components/sources/SourceInsightDialog'
 import { NotebookAssociations } from '@/components/sources/NotebookAssociations'
 
@@ -121,6 +123,15 @@ function SourceDetailContentInner({
   // handled by the shared "content no longer exists" state. The global query
   // client never retries 404s, so the not-found state shows immediately.
   const { data: source, isPending, error: loadQueryError, refetch: refetchSource } = useSource(sourceId)
+  const { data: notebooks = [] } = useNotebooks()
+  const visibleTransformations = useMemo(() => {
+    const linked = source?.notebooks ?? []
+    const modes = notebooks
+      .filter((notebook) => linked.includes(notebook.id))
+      .map((notebook) => notebook.mode || 'general')
+    const scope = linked.length > 0 ? modes : []
+    return transformations.filter((item) => transformationVisibleForModes(item.mode, scope))
+  }, [transformations, notebooks, source?.notebooks])
   const loadError = loadQueryError ? (isNotFoundError(loadQueryError) ? 'not-found' : 'error') : null
   const updateSource = useUpdateSource()
   const deleteSource = useDeleteSource()
@@ -620,11 +631,11 @@ function SourceDetailContentInner({
                       <SelectValue placeholder={t('sources.selectTransformation')} />
                     </SelectTrigger>
                     <SelectContent>
-                      {transformations.map((trans) => (
-                        <SelectItem key={trans.id} value={trans.id}>
-                          {trans.title || trans.name}
-                        </SelectItem>
-                      ))}
+                    {visibleTransformations.map((trans) => (
+                      <SelectItem key={trans.id} value={trans.id}>
+                        {t(modeLabelKey(trans.mode))}: {trans.title || trans.name}
+                      </SelectItem>
+                    ))}
                     </SelectContent>
                   </Select>
                   <Button

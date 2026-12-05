@@ -1,0 +1,26 @@
+-- Remove the legal and finance profiles and restore the sample OpenAI voice ids.
+DELETE episode_profile WHERE name IN ["legal_briefing", "finance_briefing"];
+DELETE speaker_profile WHERE name IN ["legal_panel", "finance_panel"];
+
+UPDATE speaker_profile SET speakers = [
+    {
+        name: "Marcus Thompson",
+        voice_id: "echo",
+        backstory: "Former McKinsey consultant, now startup advisor. Expert in strategic analysis and market dynamics.",
+        personality: "Strategic thinker, data-driven, excellent at identifying key insights and implications"
+    },
+    {
+        name: "Elena Vasquez",
+        voice_id: "shimmer",
+        backstory: "Serial entrepreneur and investor. Focuses on practical implementation and execution.",
+        personality: "Action-oriented, pragmatic, brings startup experience and execution focus"
+    },
+    {
+        name: "Johny Bing",
+        voice_id: "ash",
+        backstory: "Youtube celebrity and business mogul. Focuses on practical implementation and execution.",
+        personality: "Controversial, likes to question ideas and concepts. He brings a fresh perspective and always has a point to make."
+    }
+] WHERE name = "business_panel";
+
+UPDATE episode_profile SET description = "Business-focused analysis and discussion" WHERE name = "business_analysis";

@@ -141,6 +141,8 @@ def _call_model_with_source_context_inner(
         "insights": [insight.model_dump() for insight in insights] if insights else [],
         "context": formatted_context,
         "context_indicators": context_indicators,
+        # Set by the API from the notebooks that link this source.
+        "mode_guidance": state.get("mode_guidance") or "",
     }
 
     # Apply the source_chat prompt template

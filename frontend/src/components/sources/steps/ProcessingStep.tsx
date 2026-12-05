@@ -6,6 +6,7 @@ import { FormSection } from "@/components/ui/form-section"
 import { CheckboxList } from "@/components/ui/checkbox-list"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Transformation } from "@/lib/types/transformations"
+import { modeLabelKey } from "@/lib/notebook-mode"
 import { SettingsResponse } from "@/lib/types/api"
 
 interface CreateSourceFormData {
@@ -40,7 +41,7 @@ export function ProcessingStep({
   const { t } = useTranslation()
   const transformationItems = transformations.map((transformation) => ({
     id: transformation.id,
-    title: transformation.title,
+    title: `${t(modeLabelKey(transformation.mode))}: ${transformation.title}`,
     description: transformation.description
   }))
 

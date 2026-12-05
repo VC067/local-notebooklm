@@ -1,3 +1,5 @@
+export type NotebookMode = 'general' | 'legal' | 'finance'
+
 export interface NotebookResponse {
   id: string
   name: string
@@ -7,6 +9,7 @@ export interface NotebookResponse {
   updated: string
   source_count: number
   note_count: number
+  mode: NotebookMode
 }
 
 export interface NoteResponse {
@@ -75,12 +78,24 @@ export interface Capabilities {
 export interface CreateNotebookRequest {
   name: string
   description?: string
+  mode?: NotebookMode
 }
 
 export interface UpdateNotebookRequest {
   name?: string
   description?: string
   archived?: boolean
+  mode?: NotebookMode
+}
+
+export interface CompareSourcesRequest {
+  source_a_id: string
+  source_b_id: string
+}
+
+export interface CompareSourcesResponse {
+  output: string
+  note_id: string
 }
 
 export interface NotebookDeletePreview {

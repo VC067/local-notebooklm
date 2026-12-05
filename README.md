@@ -1,3 +1,77 @@
+# local-notebooklm
+
+This is a private student project based on [Open Notebook](https://github.com/lfnovo/open-notebook) v1.16.0 ([MIT License](LICENSE), Copyright (c) 2024 Luis Novo). It targets a fully local setup: Ollama for the language model and embeddings, and [Speaches](https://github.com/speaches-ai/speaches) (Kokoro for text-to-speech, faster-whisper for speech-to-text) for audio. The upstream README continues below. The `LICENSE` file and its copyright notice are unchanged.
+
+## Quick Start
+
+Prerequisites: [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or another Docker engine with Compose), and about 16 GB of RAM. CPU-only is enough for the small models below. The file is not named `*.local.yml` because this repo gitignores that pattern.
+
+The Compose file builds the app from this repository's `Dockerfile` (target `runtime`). It does not pull the upstream published image, so the notebook modes in this checkout are what you run. Every published port is bound to `127.0.0.1`. The UI has no password unless `OPEN_NOTEBOOK_PASSWORD` is set.
+
+```bash
+# optional, before saving any provider credentials
+openssl rand -hex 32   # put the value in .env as OPEN_NOTEBOOK_ENCRYPTION_KEY
+
+docker compose -f docker-compose.localhost.yml up -d
+```
+
+Open http://localhost:8502 (same as http://127.0.0.1:8502). The API is http://127.0.0.1:5055.
+
+After the containers are up, pull a small language model and the embedding model:
+
+```bash
+docker compose -f docker-compose.localhost.yml exec ollama ollama pull llama3.2
+docker compose -f docker-compose.localhost.yml exec ollama ollama pull nomic-embed-text
+docker compose -f docker-compose.localhost.yml exec speaches uv tool run speaches-cli model download speaches-ai/Kokoro-82M-v1.0-ONNX
+docker compose -f docker-compose.localhost.yml exec speaches uv tool run speaches-cli model download Systran/faster-whisper-small
+```
+
+First-run model setup, in the UI:
+
+1. Manage → Models → Add Credential → Ollama. Base URL `http://ollama:11434`. Discover models and register `llama3.2` and `nomic-embed-text`.
+2. Add Credential → OpenAI-Compatible. Name it Local Speaches. Base URL `http://speaches:8000/v1`. No API key. Register `speaches-ai/Kokoro-82M-v1.0-ONNX` for text-to-speech and `Systran/faster-whisper-small` for speech-to-text.
+3. Default Model Assignments: chat, transformations, and large context on `llama3.2`; embeddings on `nomic-embed-text`; text-to-speech on Kokoro; speech-to-text on faster-whisper.
+
+From inside the app container, Ollama is `http://ollama:11434` and Speaches is `http://speaches:8000/v1`.
+
+A notebook has a mode: General, Legal, or Finance. Legal and Finance add seeded transformations (clause inventory, risk flags, ratio analysis, and the others listed in [`docs/PROJECT_PLAN.md`](docs/PROJECT_PLAN.md)) and a short system-prompt note. General is the default. Outputs that interpret legal or financial material include a study-aid disclaimer and are not legal or financial advice. On a legal notebook, Compare two sources writes a plain-language change summary as a note.
+
+Podcast profiles `business_analysis`, `legal_briefing`, and `finance_briefing` use the default chat model and Kokoro voices such as `af_bella`. Set the default text-to-speech model to Kokoro before generating one.
+
+## Testing with Gemini (free API key from Google AI Studio)
+
+Ollama stays the default. Gemini is an optional path for testing, using the Google provider Open Notebook already supports.
+
+Create a free key at [Google AI Studio](https://aistudio.google.com/app/apikey). Put it in `.env`:
+
+```bash
+GOOGLE_API_KEY=your-key-here
+docker compose -f docker-compose.localhost.yml up -d
+```
+
+In Manage → Models, add a Google credential (it can read `GOOGLE_API_KEY`), then discover models. For chat, register a current free-tier Gemini flash model such as `gemini-2.5-flash` (the connection check uses `gemini-flash-latest` because Google retires ids). For embeddings, register `gemini-embedding-001`. Assign those as the default chat and embedding models. Discover Models is the list to trust if an id has changed.
+
+**Gemini sends document text to Google.** Use it for testing only. Do not put confidential legal or finance documents in a notebook while a Google model is selected.
+
+To switch back to Ollama, set the default chat, transformation, and embedding models back to `llama3.2` and `nomic-embed-text`, then clear `GOOGLE_API_KEY` in `.env` and run `docker compose -f docker-compose.localhost.yml up -d` again.
+
+Both providers can be configured at the same time. Credentials are independent, and Manage → Models chooses the default for each job. A chat session can also pick a different model. Notebook mode does not change which provider is called.
+
+## Updating from upstream
+
+`main` contains Open Notebook's git history through tag `v1.16.0` (`556f25b4ee6b84352105ab22d2cef45077a442db`). Add the upstream remote once per clone. Do not push to that remote.
+
+```bash
+git remote add upstream https://github.com/lfnovo/open-notebook.git
+git fetch upstream --tags
+git fetch upstream tag v1.x.y
+git merge v1.x.y
+```
+
+Keep `LICENSE` intact when resolving conflicts. If `examples/docker-compose-full-local.yml` changed, re-check `docker-compose.localhost.yml`. Notes on a later Legal / Finance mode are in [`docs/PROJECT_PLAN.md`](docs/PROJECT_PLAN.md).
+
+---
+
 <a id="readme-top"></a>
 
 <!-- [![Contributors][contributors-shield]][contributors-url] -->

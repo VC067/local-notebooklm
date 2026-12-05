@@ -23,6 +23,7 @@ import { useTranslation } from '@/lib/hooks/use-translation'
 const createNotebookSchema = z.object({
   name: z.string().min(1, 'Name is required'),
   description: z.string().optional(),
+  mode: z.enum(['general', 'legal', 'finance']),
 })
 
 type CreateNotebookFormData = z.infer<typeof createNotebookSchema>
@@ -46,6 +47,7 @@ export function CreateNotebookDialog({ open, onOpenChange }: CreateNotebookDialo
     defaultValues: {
       name: '',
       description: '',
+      mode: 'general',
     },
   })
 
@@ -85,6 +87,20 @@ export function CreateNotebookDialog({ open, onOpenChange }: CreateNotebookDialo
             {errors.name && (
               <p className="text-sm text-destructive">{errors.name.message}</p>
             )}
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="notebook-mode">{t('notebooks.mode')}</Label>
+            <select
+              id="notebook-mode"
+              {...register('mode')}
+              className="border-input bg-background h-9 w-full rounded-md border px-2 text-sm"
+            >
+              <option value="general">{t('notebooks.modeGeneral')}</option>
+              <option value="legal">{t('notebooks.modeLegal')}</option>
+              <option value="finance">{t('notebooks.modeFinance')}</option>
+            </select>
+            <p className="text-xs text-muted-foreground">{t('notebooks.modeHint')}</p>
           </div>
 
           <div className="space-y-2">

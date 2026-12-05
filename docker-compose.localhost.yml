@@ -1,0 +1,172 @@
+# Fully local Open Notebook for this project.
+#
+# Derived from examples/docker-compose-full-local.yml at Open Notebook v1.16.0.
+# That upstream example is left unchanged. Differences here:
+#   - The app image is built from this repository's Dockerfile (target
+#     runtime), so notebook modes and the seeded prompts are included.
+#     It is not the upstream published image.
+#   - Every published port is bound to 127.0.0.1. The UI has no password
+#     unless OPEN_NOTEBOOK_PASSWORD is set, and SurrealDB, Ollama, and
+#     Speaches have no real authentication either.
+#   - Background jobs run one at a time so a single local model is not
+#     hit with parallel requests.
+#   - GOOGLE_API_KEY is optional and empty. Leave it empty to stay on Ollama.
+#
+# The filename is docker-compose.localhost.yml on purpose. This repo
+# gitignores *.local.yml, which is reserved for untracked personal overrides.
+#
+# Usage (from this repository):
+#   1. Optional: put a generated OPEN_NOTEBOOK_ENCRYPTION_KEY in .env
+#      (openssl rand -hex 32). See .env.example. The placeholder below
+#      only lets an install with no .env start; replace it before saving
+#      credentials.
+#   2. docker compose -f docker-compose.localhost.yml up -d
+#   3. Pull models (commands at the bottom of this file).
+#   4. Register Ollama and Speaches in the UI.
+#
+# Upstream docs:
+# - examples/README.md
+# - docs/5-CONFIGURATION/local-tts.md
+# - docs/5-CONFIGURATION/local-stt.md
+# - docs/5-CONFIGURATION/ollama.md
+
+services:
+  surrealdb:
+    image: surrealdb/surrealdb:v2
+    command: start --log info --user root --pass root rocksdb:/mydata/mydatabase.db
+    user: root
+    ports:
+      # Host debugging only. The app uses the compose network.
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./surreal_data:/mydata
+    environment:
+      - SURREAL_EXPERIMENTAL_GRAPHQL=true
+    restart: always
+    pull_policy: always
+
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      # Host-side debugging. The app uses http://ollama:11434.
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+    restart: always
+    pull_policy: always
+    # For NVIDIA GPU acceleration, uncomment:
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
+
+  speaches:
+    image: ghcr.io/speaches-ai/speaches:latest-cpu
+    container_name: speaches
+    ports:
+      # Host-side curl checks. The app uses http://speaches:8000/v1.
+      # Do not point the app at 127.0.0.1 or host.docker.internal: this
+      # port is published only on the host loopback, which other
+      # containers cannot reach.
+      - "127.0.0.1:8969:8000"
+    volumes:
+      - hf-hub-cache:/home/ubuntu/.cache/huggingface/hub
+    restart: unless-stopped
+    # For GPU acceleration, use ghcr.io/speaches-ai/speaches:latest-cuda
+    # and add the same GPU reservation shown on the ollama service.
+
+  open_notebook:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    image: local-notebooklm:local
+    pull_policy: build
+    ports:
+      - "127.0.0.1:8502:8502" # Web UI
+      - "127.0.0.1:5055:5055" # REST API
+    environment:
+      - OPEN_NOTEBOOK_ENCRYPTION_KEY=${OPEN_NOTEBOOK_ENCRYPTION_KEY:-change-me-to-a-secret-string}
+      - OPEN_NOTEBOOK_PASSWORD=${OPEN_NOTEBOOK_PASSWORD:-}
+
+      - SURREAL_URL=ws://surrealdb:8000/rpc
+      - SURREAL_USER=root
+      - SURREAL_PASSWORD=root
+      - SURREAL_NAMESPACE=open_notebook
+      - SURREAL_DATABASE=open_notebook
+
+      - OLLAMA_API_BASE=http://ollama:11434
+      # Empty by default. Set only for the Gemini testing path in the README.
+      # A key here sends document text to Google.
+      - GOOGLE_API_KEY=${GOOGLE_API_KEY:-}
+
+      # One background job at a time. Upstream's default is 5, which
+      # overloads a single local model.
+      - OPEN_NOTEBOOK_WORKER_MAX_TASKS=1
+    volumes:
+      - ./notebook_data:/app/data
+    depends_on:
+      - surrealdb
+      - ollama
+      - speaches
+    restart: always
+
+volumes:
+  ollama_models:
+  hf-hub-cache:
+
+# ==========================================
+# AFTER STARTING: Download models
+# ==========================================
+#
+# Run these from the repository root.
+#
+# Ollama language model (small, recommended) and a larger option:
+#   docker compose -f docker-compose.localhost.yml exec ollama ollama pull llama3.2
+#   docker compose -f docker-compose.localhost.yml exec ollama ollama pull llama3.1
+#
+# Ollama embeddings (needed for vector search):
+#   docker compose -f docker-compose.localhost.yml exec ollama ollama pull nomic-embed-text
+#
+# Speaches text-to-speech (Kokoro) and speech-to-text (faster-whisper):
+#   docker compose -f docker-compose.localhost.yml exec speaches uv tool run speaches-cli model download speaches-ai/Kokoro-82M-v1.0-ONNX
+#   docker compose -f docker-compose.localhost.yml exec speaches uv tool run speaches-cli model download Systran/faster-whisper-small
+#
+# ==========================================
+# CONFIGURATION IN THE UI (http://127.0.0.1:8502)
+# ==========================================
+#
+# 1. Ollama — Manage → Models → Add Credential → Ollama
+#      Base URL: http://ollama:11434
+#      Test, discover, and register a language model and nomic-embed-text.
+#
+# 2. Speaches — Manage → Models → Add Credential → OpenAI-Compatible
+#      Name: Local Speaches
+#      Base URL: http://speaches:8000/v1
+#      No API key.
+#      Register TTS model speaches-ai/Kokoro-82M-v1.0-ONNX
+#      and STT model Systran/faster-whisper-small
+#      (add the id by hand if discovery does not list it).
+#
+# 3. Default Model Assignments
+#      Chat, Transformation, and Large Context: the Ollama language model
+#      Embedding: nomic-embed-text
+#      Text-to-Speech: the Kokoro model
+#      Speech-to-Text: the faster-whisper model
+#
+# 4. Podcast voices — Podcasts → Profiles
+#      business_analysis, legal_briefing, and finance_briefing use Kokoro
+#      voice ids (af_bella, am_adam, af_sarah) and the default chat model.
+#      Set Text-to-Speech to the Kokoro model. tech_discussion and
+#      solo_expert still use the upstream OpenAI voice names until edited.
+#      See docs/5-CONFIGURATION/local-tts.md.
+#
+# ==========================================
+# HARDWARE
+# ==========================================
+#
+# Minimum (CPU only): 8 GB RAM, 20 GB disk, 4 CPU cores.
+# Recommended with a GPU: 16+ GB RAM, 8+ GB NVIDIA VRAM, 50 GB disk.

@@ -2,11 +2,17 @@ from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-
 # Notebook models
+NotebookMode = Literal["general", "legal", "finance"]
+
+
 class NotebookCreate(BaseModel):
     name: str = Field(..., description="Name of the notebook")
     description: str = Field(default="", description="Description of the notebook")
+    mode: NotebookMode = Field(
+        "general",
+        description="Notebook mode: general, legal, or finance",
+    )
 
 
 class NotebookUpdate(BaseModel):
@@ -14,6 +20,9 @@ class NotebookUpdate(BaseModel):
     description: Optional[str] = Field(None, description="Description of the notebook")
     archived: Optional[bool] = Field(
         None, description="Whether the notebook is archived"
+    )
+    mode: Optional[NotebookMode] = Field(
+        None, description="Notebook mode: general, legal, or finance"
     )
 
 
@@ -26,6 +35,17 @@ class NotebookResponse(BaseModel):
     updated: str
     source_count: int
     note_count: int
+    mode: NotebookMode = "general"
+
+
+class CompareSourcesRequest(BaseModel):
+    source_a_id: str = Field(..., description="First source to compare")
+    source_b_id: str = Field(..., description="Second source to compare")
+
+
+class CompareSourcesResponse(BaseModel):
+    output: str
+    note_id: str
 
 
 class RecentlyViewedResponse(BaseModel):
@@ -150,6 +170,10 @@ class TransformationCreate(BaseModel):
     model_id: Optional[str] = Field(
         None, description="Model ID to use by default for this transformation"
     )
+    mode: NotebookMode = Field(
+        "general",
+        description="Which notebook mode this transformation belongs to",
+    )
 
 
 class TransformationUpdate(BaseModel):
@@ -167,6 +191,9 @@ class TransformationUpdate(BaseModel):
     model_id: Optional[str] = Field(
         None, description="Model ID to use by default for this transformation"
     )
+    mode: Optional[NotebookMode] = Field(
+        None, description="Which notebook mode this transformation belongs to"
+    )
 
 
 class TransformationResponse(BaseModel):
@@ -177,6 +204,7 @@ class TransformationResponse(BaseModel):
     prompt: str
     apply_default: bool
     model_id: Optional[str] = None
+    mode: NotebookMode = "general"
     created: str
     updated: str
 

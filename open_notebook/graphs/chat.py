@@ -8,7 +8,7 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
-from typing_extensions import TypedDict
+from typing_extensions import NotRequired, TypedDict
 
 from open_notebook.ai.provision import provision_langchain_model
 from open_notebook.config import LANGGRAPH_CHECKPOINT_FILE
@@ -25,11 +25,25 @@ class ThreadState(TypedDict):
     context: Optional[str]
     context_config: Optional[dict]
     model_override: Optional[str]
+    mode_guidance: NotRequired[str]
 
 
 def call_model_with_messages(state: ThreadState, config: RunnableConfig) -> dict:
     try:
-        system_prompt = Prompter(prompt_template="chat/system").render(data=state)  # type: ignore[arg-type]
+        from open_notebook.domain.modes import guidance_for_mode
+
+        notebook = state.get("notebook")
+        mode = state.get("mode_guidance")
+        if not isinstance(mode, str):
+            raw_mode = (
+                notebook.get("mode")
+                if isinstance(notebook, dict)
+                else getattr(notebook, "mode", None)
+            )
+            mode = guidance_for_mode(raw_mode)
+        system_prompt = Prompter(prompt_template="chat/system").render(
+            data={**state, "mode_guidance": mode}
+        )
         payload = [SystemMessage(content=system_prompt)] + state.get("messages", [])
         model_id = config.get("configurable", {}).get("model_id") or state.get(
             "model_override"
